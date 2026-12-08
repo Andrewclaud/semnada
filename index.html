@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Minha rotina</title>
+<meta name="claude:search" content="Organizador de tarefas pessoal, simples e limpo, com quatro abas: Casa, Pessoal, Trabalho e Escola. Cada tarefa pode ser marcada como feita e mostra data, hora e o tempo gasto, medido por um cronômetro. As tarefas ficam salvas no navegador. Parecido com uma lista de afazeres ou to-do list minimalista.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f7f9;--fg:#14171c;--mut:#7b8290;--line:#e3e6eb;--acc:#3b5bdb;--onacc:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1115;--fg:#eceff4;--mut:#8b93a1;--line:#242831;--acc:#8ea2ff;--onacc:#0f1115;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1115;--fg:#eceff4;--mut:#8b93a1;--line:#242831;--acc:#8ea2ff;--onacc:#0f1115;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:520px;margin:0 auto;padding:28px 20px 48px}
+h1{font-size:28px;font-weight:600;margin:0;letter-spacing:-.01em}
+.sub{color:var(--mut);margin:4px 0 24px}
+nav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:8px;overflow-x:auto}
+nav button{flex:1;background:none;border:0;border-bottom:2px solid transparent;color:var(--mut);font:inherit;font-weight:500;padding:10px 6px;cursor:pointer;white-space:nowrap}
+nav button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--acc)}
+.add{display:flex;gap:8px;margin:16px 0}
+.add input{flex:1;min-width:0;font:inherit;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+.add input::placeholder{color:var(--mut)}
+.add button{font:inherit;font-weight:500;background:var(--acc);color:var(--onacc);border:0;border-radius:10px;padding:0 16px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:flex-start;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.chk{flex:none;width:24px;height:24px;margin-top:1px;border-radius:50%;border:1.5px solid var(--mut);background:none;color:var(--onacc);font-size:14px;line-height:1;cursor:pointer;padding:0}
+.done .chk{background:var(--acc);border-color:var(--acc)}
+.body{flex:1;min-width:0}
+.txt{word-break:break-word}
+.done .txt{color:var(--mut);text-decoration:line-through}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mut);font-size:13px;margin-top:3px;font-variant-numeric:tabular-nums}
+.act{display:flex;gap:2px}
+.act button{background:none;border:0;color:var(--mut);font:inherit;font-size:13px;padding:4px 8px;border-radius:8px;cursor:pointer}
+.act .go{color:var(--acc);font-weight:500}
+.empty{color:var(--mut);padding:28px 0;text-align:center}
+@media (prefers-reduced-motion:no-preference){.chk{transition:background .15s}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Minha rotina</h1>
+  <p class="sub" id="sub"></p>
+  <nav id="tabs" role="tablist"></nav>
+  <div class="add">
+    <input id="inp" type="text" placeholder="Nova tarefa" aria-label="Nova tarefa" maxlength="140" autocomplete="off">
+    <button id="addBtn" type="button">Adicionar</button>
+  </div>
+  <ul id="list"></ul>
+</main>
+<script>
+(function(){
+var TABS=[["casa","Casa"],["pessoal","Pessoal"],["trabalho","Trabalho"],["escola","Escola"]];
+var KEY="rotina-tarefas";
+var tasks=[];
+try{var raw=localStorage.getItem(KEY);if(raw)tasks=JSON.parse(raw)||[];}catch(e){tasks=[];}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(tasks));}catch(e){}}
+function cur(){var h=location.hash.replace("#","");return TABS.some(function(t){return t[0]===h})?h:"casa";}
+function total(t){return (t.secs||0)+(t.run?Math.floor((Date.now()-t.run)/1000):0);}
+function fmt(s){var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?h+"h "+m+"min":m?m+"min "+x+"s":x+"s";}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
+function drawTabs(){
+  var box=document.getElementById("tabs");box.textContent="";
+  TABS.forEach(function(t){
+    var b=el("button",null,t[1]);b.type="button";b.setAttribute("role","tab");
+    b.setAttribute("aria-selected",String(t[0]===cur()));
+    b.onclick=function(){location.hash=t[0];};
+    box.appendChild(b);
+  });
+}
+function draw(){
+  var tab=cur();drawTabs();
+  var mine=tasks.filter(function(t){return t.tab===tab;});
+  var left=mine.filter(function(t){return !t.done;}).length;
+  document.getElementById("sub").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"})+(mine.length?" – faltam "+left+" de "+mine.length:"");
+  var ul=document.getElementById("list");ul.textContent="";
+  if(!mine.length){var li=el("li","empty","Nenhuma tarefa aqui. Escreva a primeira acima.");li.style.display="block";ul.appendChild(li);return;}
+  mine.forEach(function(t){
+    var li=el("li",t.done?"done":"");
+    var c=el("button","chk",t.done?"✓":"");c.type="button";c.setAttribute("aria-label",t.done?"Marcar como não feita":"Marcar como feita");
+    c.onclick=function(){if(!t.done&&t.run){t.secs=total(t);t.run=0;}t.done=!t.done;save();draw();};
+    var body=el("div","body");body.appendChild(el("div","txt",t.text));
+    var d=new Date(t.created),meta=el("div","meta");
+    meta.appendChild(el("span",null,d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})));
+    meta.appendChild(el("span",null,d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})));
+    var du=el("span","dur",fmt(total(t)));du.setAttribute("data-id",t.id);meta.appendChild(du);
+    body.appendChild(meta);
+    var act=el("div","act");
+    if(!t.done){
+      var g=el("button","go",t.run?"Parar":"Iniciar");g.type="button";
+      g.onclick=function(){if(t.run){t.secs=total(t);t.run=0;}else{t.run=Date.now();}save();draw();};
+      act.appendChild(g);
+    }
+    var x=el("button",null,"Excluir");x.type="button";
+    x.onclick=function(){tasks=tasks.filter(function(k){return k.id!==t.id;});save();draw();};
+    act.appendChild(x);
+    li.appendChild(c);li.appendChild(body);li.appendChild(act);ul.appendChild(li);
+  });
+}
+function add(){
+  var i=document.getElementById("inp"),v=i.value.trim();if(!v)return;
+  tasks.unshift({id:String(Date.now())+Math.random().toString(36).slice(2,6),text:v,tab:cur(),done:false,created:Date.now(),secs:0,run:0});
+  i.value="";save();draw();i.focus();
+}
+document.getElementById("addBtn").onclick=add;
+document.getElementById("inp").addEventListener("keydown",function(e){if(e.key==="Enter")add();});
+window.addEventListener("hashchange",draw);
+setInterval(function(){
+  tasks.forEach(function(t){if(t.run){var n=document.querySelector('.dur[data-id="'+t.id+'"]');if(n)n.textContent=fmt(total(t));}});
+},1000);
+draw();
+})();
+</script>
+</body>
+</html>
